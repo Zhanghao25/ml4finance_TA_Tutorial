@@ -1,0 +1,507 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[UTF8]{ctex}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.25}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=RoyalBlue,
+  urlcolor=RoyalBlue,
+  citecolor=RoyalBlue
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small FTEC 6910 ML4Finance -- Homework 2 Solution}
+\fancyhead[R]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlist[itemize]{nosep, topsep=4pt}
+
+\newtcolorbox{mainbox}[1]{
+  colback=white,
+  colframe=BrickRed!80!black,
+  coltitle=white,
+  fonttitle=\bfseries\large,
+  title={#1},
+  arc=2pt,
+  boxrule=1pt,
+  toptitle=4pt, bottomtitle=4pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  enhanced,
+  attach boxed title to top left={yshift=-2mm, xshift=0mm},
+  boxed title style={colback=BrickRed!80!black, arc=2pt, boxrule=0pt},
+}
+
+\newtcolorbox{notebox}{
+  colback=green!3!white,
+  colframe=OliveGreen!70!black,
+  arc=2pt,
+  boxrule=1pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+}
+
+\newtcolorbox{resultbox}[1]{
+  colback=white,
+  colframe=RoyalBlue!80!black,
+  coltitle=white,
+  fonttitle=\bfseries\large,
+  title={#1},
+  arc=2pt,
+  boxrule=1pt,
+  toptitle=4pt, bottomtitle=4pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  enhanced,
+  attach boxed title to top left={yshift=-2mm, xshift=0mm},
+  boxed title style={colback=RoyalBlue!80!black, arc=2pt, boxrule=0pt},
+}
+
+\newtcolorbox{warnbox}{
+  colback=orange!5!white,
+  colframe=BurntOrange!80!black,
+  arc=2pt,
+  boxrule=1pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+}
+
+\lstdefinestyle{pythonstyle}{
+  language=Python,
+  backgroundcolor=\color{gray!6},
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{RoyalBlue},
+  stringstyle=\color{OliveGreen},
+  commentstyle=\itshape\color{gray!70!black},
+  numberstyle=\tiny\color{gray},
+  numbers=left,
+  numbersep=8pt,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{gray!40},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  xleftmargin=20pt,
+  framexleftmargin=15pt,
+  aboveskip=10pt,
+  belowskip=10pt,
+}
+\lstset{style=pythonstyle}
+
+\title{
+  \vspace{-1cm}
+  {\Large\textbf{FTEC 6910 ML4Finance}}\\[6pt]
+  {\LARGE\textbf{Homework 2 -- TA Solution}}\\[6pt]
+  {\large Replicating DeepLOB on FI-2010}
+}
+\author{Zhanghao Chen}
+\date{March 20, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+% ================================================================
+\section{Task and Data}
+% ================================================================
+
+\begin{mainbox}{Official Homework Setting}
+本作业按照课程要求复现 Zhang et al. (2019) 的 DeepLOB，并使用 FI-2010 benchmark 的 Setup 2：
+\begin{itemize}
+  \item 训练文件：\texttt{Train\_Dst\_NoAuction\_ZScore\_CF\_7.txt}
+  \item 测试文件：\texttt{Test\_Dst\_NoAuction\_ZScore\_CF\_7.txt}, \texttt{CF\_8.txt}, \texttt{CF\_9.txt}
+  \item 输入窗口长度：100 个最近的 limit order book states
+  \item 每个 state 使用 top-10 levels 的 40 个特征
+  \item 主实验 horizon：$k=10$（预测未来第 10 个事件后的价格变化方向）
+\end{itemize}
+\end{mainbox}
+
+\begin{notebox}
+\textbf{关于 $k$ 的含义}：$k$ 代表\textbf{预测时间步长}（prediction horizon），表示预测未来 $k$ 个事件后的价格变动方向（上涨/不变/下跌）。论文中测试了 $k \in \{10, 20, 50\}$ 三种 horizon。注意不要与 LOB 的 ``top-10 levels''（10 档深度）混淆——后者指输入特征的空间维度（40 个特征 = 4 值 $\times$ 10 levels），与 $k$ 无关。
+\end{notebox}
+
+FI-2010 原始文本文件的组织方式与普通 tabular dataset 相反：\textbf{列表示事件 (events)，行表示变量}。对任意一个原始矩阵 $M \in \mathbb{R}^{149 \times N}$，
+\begin{itemize}
+  \item 第 1--144 行为特征；
+  \item 第 145--149 行为 5 个预测 horizon 的标签（分别对应 $k=1,2,3,5,10$）；
+  \item 第 $j$ 列表示第 $j$ 个按时间顺序排列的 order-book event。
+\end{itemize}
+
+\begin{notebox}
+前 40 行是 DeepLOB 真正使用的输入特征，按 ``4 行一组'' 排列为
+\texttt{ask price, ask volume, bid price, bid volume}，从 level 1 到 level 10 依次展开。因此单个 event 的输入向量维度为 40，而不是 144。
+\end{notebox}
+
+\begin{lstlisting}
+raw = np.loadtxt(train_path)
+features = raw[:40, :].T        # shape: [num_events, 40]
+labels = raw[-5:, :].T[:, 4]    # k=10 uses the last label row
+
+# Build one sample from the latest 100 events
+X_t = features[t-99:t+1]        # shape: [100, 40]
+y_t = labels[t]
+\end{lstlisting}
+
+\begin{resultbox}{Split Summary}
+\begin{table}[H]
+\centering
+\input{../output/tables/split_summary.tex}
+\caption{Raw event counts and rolling-window sample counts.}
+\end{table}
+\end{resultbox}
+
+\subsection{Difference Between Conventional Tables and FI-2010}
+
+普通机器学习表格通常是 ``行=样本，列=特征''；但 FI-2010 原始文件采用的是 ``行=变量，列=事件''。因此在进入神经网络之前，必须先进行概念上的 transpose：把前 40 行取出并转成 \texttt{event $\times$ feature} 的二维数组，再从中切出长度为 100 的时间窗口。
+
+% ================================================================
+\section{Preprocessing and Model}
+% ================================================================
+
+\begin{mainbox}{Preprocessing Choices}
+本实现采用如下与作业要求一致的预处理流程：
+\begin{itemize}
+  \item 使用官方 \texttt{NoAuction + ZScore} 文件；
+  \item 训练集仅取 \texttt{CF\_7}，测试集拼接 \texttt{CF\_7/8/9}；
+  \item 仅使用前 40 个特征，不使用第 41--144 行额外手工特征；
+  \item 由于官方未单独提供 validation 文件，我将训练文件按时间顺序切成 80\% train 和 20\% validation；
+  \item 不打乱时间顺序地构造 100-event rolling windows。
+\end{itemize}
+\end{mainbox}
+
+\subsection{DeepLOB Architecture}
+
+模型结构遵循 Zhang et al. (2019) 的主干架构，完整的各层参数与张量维度变化如图~\ref{fig:architecture} 所示：
+
+\begin{enumerate}
+  \item \textbf{三个卷积块}：
+    \begin{itemize}
+      \item Conv Block 1（LeakyReLU）：输入 $[B,1,100,40]$，通过 $1\times2$ 卷积 (stride $1\times2$) 将特征维从 40 压缩至 20，再经两层 $4\times1$ 卷积将时间维从 100 缩至 94；
+      \item Conv Block 2（Tanh）：$1\times2$ 卷积将特征维从 20 压至 10，两层 $4\times1$ 卷积将时间维从 94 缩至 88；
+      \item Conv Block 3（LeakyReLU）：$1\times10$ 卷积消除特征维（$10 \to 1$），两层 $4\times1$ 卷积将时间维从 88 缩至 82。
+    \end{itemize}
+  \item \textbf{Inception 模块}：三路并行分支—— $3\times1$ 卷积、$5\times1$ 卷积和 $3\times1$ MaxPool，每路输出 64 通道，拼接后得到 192 通道；
+  \item \textbf{LSTM 时序聚合}：将 $[B,192,82,1]$ 重排为 $[B,82,192]$，经单层 LSTM（hidden=64），取最后一个时间步输出 $[B,64]$；
+  \item \textbf{全连接输出}：$\mathrm{Linear}(64 \to 3)$，对应三类——Down、Stationary、Up。
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{../output/figures/deeplob_architecture.png}
+\caption{DeepLOB 完整架构图，标注了每层的张量维度变化。右侧分别说明了输入特征 ($D=40$) 和 prediction horizon $k$ 的含义。}
+\label{fig:architecture}
+\end{figure}
+
+\begin{warnbox}
+\textbf{实现注意事项}：Conv Block 中的 $4\times1$ 卷积 \textbf{不使用 padding}（与论文一致），因此每层让时间维自然缩小 3。最终卷积输出的时间维为 $100 - 6\times3 = 82$。
+\end{warnbox}
+
+% ================================================================
+\section{Training Logic}
+% ================================================================
+
+\subsection{Bug Fix: Double Softmax}
+
+在初始 CPU 复现版本中，我们发现了一个关键 bug：\texttt{forward()} 函数末尾使用了 \texttt{torch.softmax()}，而 PyTorch 的 \texttt{CrossEntropyLoss} 内部已经包含了 log-softmax。这导致了\textbf{双重 softmax}——输出概率被二次压缩，梯度信号严重衰减，模型学习变慢且性能受限。
+
+\begin{lstlisting}
+# Original code (BUG):
+x = self.fc1(x)
+forecast_y = torch.softmax(x, dim=1)  # WRONG: double softmax
+return forecast_y
+
+# Fixed code:
+x = self.fc1(x)
+return x  # raw logits -- CrossEntropyLoss handles softmax
+\end{lstlisting}
+
+\subsection{GPU Training Configuration}
+
+修复 double softmax 后，我们在 NVIDIA RTX A6000 (48 GB VRAM) 上重新训练，配置如下：
+
+\begin{mainbox}{Training Configuration (GPU v2)}
+\begin{itemize}
+  \item Optimizer: Adam, $\mathrm{lr}=10^{-3}$, \texttt{weight\_decay}$=10^{-5}$
+  \item Batch size: 64
+  \item Epoch 上限：100
+  \item Early stopping: patience=10，基于 validation macro F1
+  \item LR scheduler: \texttt{ReduceLROnPlateau}(mode=``max'', factor=0.5, patience=3)
+  \item Regularization: Dropout(0.2) before FC layer
+  \item Seed: 42
+\end{itemize}
+\end{mainbox}
+
+\subsubsection{Validation Set 的作用}
+
+由于 FI-2010 官方未提供独立的 validation 文件，我们将训练文件 \texttt{CF\_7} 按时间顺序切成 80\% 训练 / 20\% 验证。Validation set 在训练中承担三个功能：
+
+\begin{enumerate}
+  \item \textbf{监控过拟合}：每个 epoch 结束后在 validation set 上计算 loss 和 F1。当 train loss 持续下降而 val loss 上升时，说明模型开始过拟合；
+  \item \textbf{Early Stopping}：如果 validation F1 连续 10 轮未改善，则提前终止训练，避免过度拟合；
+  \item \textbf{学习率调度}：当 validation F1 连续 3 轮未改善时，自动将学习率减半 ($\text{lr} \gets \text{lr} \times 0.5$)。
+\end{enumerate}
+
+最终用 validation F1 最高的那一轮参数在 test set 上进行一次性评估，确保 test set 没有信息泄露。
+
+\subsection{Training History}
+
+GPU v2 实际训练了 \textbf{14 轮}，在\textbf{第 4 轮}达到最优 validation F1 = 0.7071，之后被 early stopping 终止。
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{ccccccc}
+\toprule
+Epoch & Train Loss & Val Loss & Train F1 & Val F1 & LR & Time (s) \\
+\midrule
+1 & 0.6799 & 0.7596 & 0.6892 & 0.6739 & $1.0\!\times\!10^{-3}$ & 48 \\
+2 & 0.5097 & 0.7340 & 0.7899 & 0.6953 & $1.0\!\times\!10^{-3}$ & 47 \\
+3 & 0.4605 & 0.7679 & 0.8127 & 0.6777 & $1.0\!\times\!10^{-3}$ & 48 \\
+\textbf{4} & \textbf{0.4285} & \textbf{0.7138} & \textbf{0.8266} & \textbf{0.7071} & $\mathbf{1.0\!\times\!10^{-3}}$ & \textbf{47} \\
+5 & 0.4050 & 0.7535 & 0.8352 & 0.7045 & $1.0\!\times\!10^{-3}$ & 46 \\
+6 & 0.3849 & 0.7878 & 0.8441 & 0.6942 & $1.0\!\times\!10^{-3}$ & 47 \\
+7 & 0.3686 & 0.8001 & 0.8499 & 0.6941 & $1.0\!\times\!10^{-3}$ & 47 \\
+8 & 0.3556 & 0.7873 & 0.8558 & 0.7036 & $1.0\!\times\!10^{-3}$ & 48 \\
+9 & 0.3115 & 0.8260 & 0.8734 & 0.6993 & $5.0\!\times\!10^{-4}$ & 49 \\
+10 & 0.2960 & 0.8733 & 0.8800 & 0.6970 & $5.0\!\times\!10^{-4}$ & 48 \\
+11 & 0.2855 & 0.8905 & 0.8841 & 0.6972 & $5.0\!\times\!10^{-4}$ & 47 \\
+12 & 0.2780 & 0.9154 & 0.8859 & 0.6991 & $5.0\!\times\!10^{-4}$ & 48 \\
+13 & 0.2502 & 0.9842 & 0.8967 & 0.6911 & $2.5\!\times\!10^{-4}$ & 48 \\
+14 & 0.2401 & 1.0049 & 0.9009 & 0.6801 & $2.5\!\times\!10^{-4}$ & 48 \\
+\bottomrule
+\end{tabular}
+\caption{GPU v2 training history. Best validation F1 at epoch 4 (bold). Learning rate was reduced by the scheduler at epochs 8 and 12.}
+\label{tab:gpu-history}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{../output/figures/training_history_gpu.png}
+\caption{GPU v2 训练过程中 loss、accuracy 和 macro F1 的变化曲线。可以观察到从 epoch 5 开始出现明显的过拟合趋势（train 指标持续提升而 val 指标停滞或下降）。}
+\label{fig:training-history}
+\end{figure}
+
+% ================================================================
+\section{Results}
+% ================================================================
+
+\begin{resultbox}{Main Test Result for $k=10$}
+\begin{table}[H]
+\centering
+\input{../output/tables/test_results.tex}
+\caption{GPU v2 result on Setup 2 for the main horizon $k=10$.}
+\end{table}
+\end{resultbox}
+
+正式 GPU 结果如下：
+\[
+\text{Accuracy}=0.7933,\quad
+\text{Precision}_{macro}=0.7935,\quad
+\text{Recall}_{macro}=0.7933,\quad
+\text{F1}_{macro}=0.7930.
+\]
+
+\subsection{Per-class Analysis}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Class & Precision & Recall & F1-score & Support \\
+\midrule
+Down & 0.79 & 0.77 & 0.78 & 47{,}915 \\
+Stationary & 0.85 & 0.82 & 0.83 & 48{,}050 \\
+Up & 0.74 & 0.80 & 0.77 & 43{,}523 \\
+\midrule
+Macro avg & 0.79 & 0.79 & 0.79 & 139{,}488 \\
+\bottomrule
+\end{tabular}
+\caption{Per-class test metrics. Stationary class achieves the best F1 (0.83); Up class has relatively lower precision but higher recall.}
+\label{tab:per-class}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.48\linewidth}
+  \includegraphics[width=\linewidth]{../output/figures/confusion_matrix_gpu.png}
+  \caption{Confusion Matrix}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\linewidth}
+  \includegraphics[width=\linewidth]{../output/figures/classification_metrics_gpu.png}
+  \caption{Per-class Precision / Recall / F1}
+\end{subfigure}
+\caption{(a) 混淆矩阵显示三类均有较好的分类效果，Stationary 类最为稳定；Down 和 Up 之间存在一定混淆。(b) 每一类的 precision、recall、F1 均在 0.74 以上。}
+\label{fig:cm-and-metrics}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\linewidth]{../output/figures/roc_curves_gpu.png}
+\caption{多分类 ROC 曲线。三类 AUC 均超过 0.91（Down=0.919, Stat=0.936, Up=0.920），表明模型具有较强的区分能力。}
+\label{fig:roc}
+\end{figure}
+
+\subsection{Comparison with the Paper}
+
+\begin{table}[H]
+\centering
+\input{../output/tables/paper_comparison.tex}
+\caption{我们的 GPU 复现结果与论文 benchmark 的比较。}
+\label{tab:paper-comparison}
+\end{table}
+
+\subsection{Iterative Improvement Summary}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+Version & Key Change & Device & Best Epoch & Acc (\%) & F1 (\%) \\
+\midrule
+v0 (baseline) & Double softmax bug & CPU & 5/6 & 73.22 & 73.27 \\
+v1 (fix) & Remove softmax, no regularization & GPU & 5/10 & 72.85 & 72.83 \\
+\textbf{v2 (final)} & \textbf{+ Dropout, WD, LR scheduler} & \textbf{GPU} & \textbf{4/14} & \textbf{79.33} & \textbf{79.30} \\
+\midrule
+Paper & Zhang et al. (2019) & GPU & -- & 84.47 & 83.40 \\
+\bottomrule
+\end{tabular}
+\caption{多轮迭代的效果对比。从 v0 到 v2，macro F1 提升了 +6.03pp。}
+\label{tab:iteration}
+\end{table}
+
+% ================================================================
+\section{Analysis and Discussion}
+% ================================================================
+
+\subsection{Key Findings}
+
+\begin{enumerate}
+  \item \textbf{Double softmax bug 的影响}：去除多余的 \texttt{softmax} 后允许使用更大的学习率 ($10^{-3}$ vs $10^{-4}$)，并配合 weight decay 和 dropout 进行正则化，最终使 macro F1 从 73.27\% 提升至 79.30\%；
+  \item \textbf{过拟合仍是主要瓶颈}：从训练曲线可以看到，train F1 快速上升到 90\% 以上而 val F1 停滞在 70\% 左右。validation set（仅 5 万条窗口，占训练文件 20\%）的规模可能不够有代表性；
+  \item \textbf{Stationary 类最准}：由于 LOB 在多数时间段处于相对稳定状态，Stationary 类的样本占比较高且模式更明确，F1 达到 0.83，而 Down 和 Up 的 F1 约为 0.77--0.78；
+  \item \textbf{AUC 指标优异}：三类 AUC 均超过 0.91，说明模型的概率校准和排序能力较强，即使在 hard classification 下的 accuracy 存在一定差距。
+\end{enumerate}
+
+\subsection{Gap with the Paper Benchmark}
+
+与论文的 84.47\% accuracy / 83.40\% F1 相比，我们的复现结果低约 5pp。可能原因包括：
+\begin{itemize}
+  \item \textbf{Validation 划分方式}：论文使用的可能是 anchor-specific 的交叉验证策略，而我们简单地取训练文件末 20\%；
+  \item \textbf{训练轮次不足}：由于过拟合，模型在第 4 轮就被早停，可能还没有充分学习；
+  \item \textbf{超参数搜索}：论文可能进行了更细致的 lr / batch size / architecture 调优；
+  \item \textbf{数据增强 / 归一化细节}：论文中可能存在未明确描述的预处理步骤。
+\end{itemize}
+
+% ================================================================
+\section{Bonus 1: Multi-horizon Predictability}
+% ================================================================
+
+为了分析不同预测时间步长下 LOB 的可预测性，我们对 5 个 horizon ($k=1,2,3,5,10$) 分别独立训练了 DeepLOB 模型。所有模型使用相同的架构和训练配置（与主实验一致）。
+
+\begin{table}[H]
+\centering
+\input{../output/tables/multi_horizon.tex}
+\caption{不同 horizon $k$ 下的测试集结果。}
+\label{tab:multi-horizon}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\linewidth]{../output/figures/multi_horizon.png}
+\caption{Accuracy 和 Macro F1 随 horizon $k$ 的变化趋势。}
+\label{fig:multi-horizon}
+\end{figure}
+
+\subsection{Predictability Pattern Analysis}
+
+从 Table~\ref{tab:multi-horizon} 和 Figure~\ref{fig:multi-horizon} 中可以观察到一个有趣的模式：
+
+\begin{itemize}
+  \item \textbf{Accuracy} 呈现 ``U 型'' 趋势：$k=1$ 最高 (83.1\%)，$k=2$ 骤降至最低 (74.2\%)，然后随 $k$ 增大逐步回升到 79.3\%；
+  \item \textbf{Macro F1} 的模式不同：$k=1$ 虽然 accuracy 最高，但 F1 仅 72.3\%，说明类别间不平衡导致 precision/recall 有偏；$k=10$ 的 F1 最高 (79.3\%)，表明中长期标签的类别分布更均匀，模型对三类预测更平衡；
+  \item \textbf{$k=2$ 是最难预测的 horizon}：accuracy 和 F1 均为最低。这可能是因为 $k=2$ 的标签噪声最大——太短以至于缺乏趋势信号，但又不够短以依赖即时微结构；
+  \item \textbf{长期 horizon 更稳定}：$k=5$ 和 $k=10$ 的指标更高，说明价格趋势在较长时间尺度上更容易被 LOB 特征捕捉。
+\end{itemize}
+
+这与论文中报告的趋势一致：更长的 horizon 允许模型利用 LOB 中更丰富的时序模式来预测价格方向。
+
+% ================================================================
+\section{Bonus 2: Asset-specific vs Universal}
+% ================================================================
+
+FI-2010 包含 5 只芬兰股票：Kesko、Outokumpu、Sampo、Rautaruukki 和 Wärtsilä。我们比较了两种训练策略：
+
+\begin{itemize}
+  \item \textbf{Universal}：将所有 5 只股票的数据混合训练一个模型（主实验方案）；
+  \item \textbf{Asset-specific}：为每只股票单独训练一个模型（每只约 50,950 events $\to$ 40,760 train / 10,190 val）。
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\input{../output/tables/asset_vs_universal.tex}
+\caption{Asset-specific 与 Universal 模型在各股票上的测试集表现（$k=10$）。}
+\label{tab:asset-vs-univ}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\linewidth]{../output/figures/asset_vs_universal.png}
+\caption{各股票上 asset-specific 和 universal 模型的 Accuracy / F1 对比。}
+\label{fig:asset-vs-univ}
+\end{figure}
+
+\subsection{Asset-specific vs Universal Analysis}
+
+结果清楚地表明，\textbf{Universal 模型在所有 5 只股票上都优于 asset-specific 模型}：
+
+\begin{itemize}
+  \item \textbf{平均 F1}：Universal 79.30\% vs Asset-specific 67.98\%，差距达 +11.32pp；
+  \item \textbf{Kesko 和 Wärtsilä} 差距最大：asset-specific 模型分别只有 49.22\% 和 61.88\% F1，而 universal 模型达到 55.96\% 和 70.55\%；
+  \item \textbf{Outokumpu 和 Sampo} 是表现最好的两只股票，asset-specific 也能达到 79\%+ 的 F1，但 universal 仍然更优 (84\%+)。
+\end{itemize}
+
+Universal 模型更优的原因主要包括：
+\begin{enumerate}
+  \item \textbf{数据量}：universal 用了 $\sim$20 万训练窗口，而 asset-specific 每只仅 $\sim$4 万。数据量不足导致 asset-specific 模型严重过拟合（train F1 > 90\% 而 val F1 仅 60--70\%）；
+  \item \textbf{跨股票迁移学习}：LOB 的微观结构模式（bid-ask spread 变化、order imbalance 等）在不同股票间有共性，universal 模型能从多只股票中学习这些通用模式；
+  \item \textbf{Z-Score 标准化}：数据已经过 z-score 标准化，消除了不同股票价格水平的差异，使跨股票训练更有效。
+\end{enumerate}
+
+\begin{warnbox}
+\textbf{局限性}：asset-specific 模型训练数据有限（仅来自一个 cross-fold 的单只股票），且没有做特定于单只股票的超参数搜索。在更大规模的数据集上，asset-specific 模型有可能缩小与 universal 的差距。
+\end{warnbox}
+
+% ================================================================
+\section{Conclusion}
+% ================================================================
+
+本次作业在 FI-2010 Setup 2 上完成了 DeepLOB 的完整复现，涵盖主实验和两个 Bonus 任务：
+
+\begin{enumerate}
+  \item 发现并修复了 double softmax bug，这是导致旧版性能受限的关键原因；
+  \item 在 GPU（RTX A6000）上训练，配合 Dropout、Weight Decay 和 LR scheduler 等正则化策略；
+  \item 主实验（$k=10$）达到 \textbf{Accuracy=79.33\%, Macro F1=79.30\%}，比修复前提升 +6.03pp F1；
+  \item \textbf{Bonus 1}：Multi-horizon 分析揭示出 $k=2$ 最难预测，而 $k=1$ accuracy 最高但 F1 偏低，$k=10$ 的 F1 最高且类别预测最平衡；
+  \item \textbf{Bonus 2}：Universal 模型在所有 5 只股票上均优于 asset-specific 模型（+11.32pp avg F1），主要受益于更大的训练数据量和跨股票的微观结构模式迁移。
+\end{enumerate}
+
+虽然与论文 benchmark (84.47\% / 83.40\%) 仍有差距，但考虑到训练设置的差异（简单 train/val 切分、有限的超参搜索），我们的复现结果在合理范围内，且通过一系列优化实现了显著的性能提升。
+
+\end{document}

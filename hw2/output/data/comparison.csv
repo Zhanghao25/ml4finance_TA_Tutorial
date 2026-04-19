@@ -1,0 +1,6 @@
+Run,Acc%,F1%
+"Previous CPU (6ep, double-softmax)",73.22,73.27
+"Previous GPU (50ep, double-softmax)",74.88,75.0
+"v1 fixed (GPU, 5ep, no-reg)",72.85,72.83
+"v2 fixed (GPU, 4ep, reg+sched)",79.33,79.3
+"Paper (Zhang 2019, k=10)",84.47,83.4

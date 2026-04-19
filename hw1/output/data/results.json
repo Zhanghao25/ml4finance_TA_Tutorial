@@ -1,0 +1,181 @@
+{
+  "sample_summary": [
+    {
+      "Statistic": "Rows",
+      "Value": 3760033
+    },
+    {
+      "Statistic": "Columns",
+      "Value": 96
+    },
+    {
+      "Statistic": "Predictors",
+      "Value": 94
+    },
+    {
+      "Statistic": "Unique months",
+      "Value": 718
+    },
+    {
+      "Statistic": "Start",
+      "Value": "1957-03"
+    },
+    {
+      "Statistic": "End",
+      "Value": "2016-12"
+    },
+    {
+      "Statistic": "Mean RET",
+      "Value": 0.010572315290709695
+    },
+    {
+      "Statistic": "Median RET",
+      "Value": 0.0
+    },
+    {
+      "Statistic": "Std RET",
+      "Value": 0.17444503826228572
+    },
+    {
+      "Statistic": "Skewness",
+      "Value": 6.42748936212327
+    },
+    {
+      "Statistic": "Kurtosis",
+      "Value": 326.5240297085717
+    },
+    {
+      "Statistic": "1st pct RET",
+      "Value": -0.38888901472091675
+    },
+    {
+      "Statistic": "99th pct RET",
+      "Value": 0.5542169809341431
+    }
+  ],
+  "folds": [
+    {
+      "fold": 1,
+      "train_start": "1957-03",
+      "train_end": "1981-01",
+      "val_start": "1981-02",
+      "val_end": "1986-12",
+      "test_start": "1987-01",
+      "test_end": "1992-11",
+      "train_months": 287,
+      "val_months": 71,
+      "test_months": 71
+    },
+    {
+      "fold": 2,
+      "train_start": "1957-03",
+      "train_end": "1986-12",
+      "val_start": "1987-01",
+      "val_end": "1992-11",
+      "test_start": "1992-12",
+      "test_end": "1998-10",
+      "train_months": 358,
+      "val_months": 71,
+      "test_months": 71
+    },
+    {
+      "fold": 3,
+      "train_start": "1957-03",
+      "train_end": "1992-12",
+      "val_start": "1993-01",
+      "val_end": "1998-11",
+      "test_start": "1998-12",
+      "test_end": "2004-10",
+      "train_months": 430,
+      "val_months": 71,
+      "test_months": 71
+    },
+    {
+      "fold": 4,
+      "train_start": "1957-03",
+      "train_end": "1998-12",
+      "val_start": "1999-01",
+      "val_end": "2004-11",
+      "test_start": "2004-12",
+      "test_end": "2010-10",
+      "train_months": 502,
+      "val_months": 71,
+      "test_months": 71
+    },
+    {
+      "fold": 5,
+      "train_start": "1957-03",
+      "train_end": "2004-12",
+      "val_start": "2005-01",
+      "val_end": "2010-11",
+      "test_start": "2010-12",
+      "test_end": "2016-12",
+      "train_months": 574,
+      "val_months": 71,
+      "test_months": 73
+    }
+  ],
+  "model_summary": [
+    {
+      "model": "Lasso",
+      "train_mse": 0.025880512839169915,
+      "val_mse": 0.03507920755871641,
+      "test_mse": 0.03346251833474838,
+      "train_r2": 0.0028019731082628008,
+      "val_r2": 0.0007679824464718044,
+      "test_r2": -4.253623459682387e-06
+    },
+    {
+      "model": "OLS",
+      "train_mse": 0.025798602319562082,
+      "val_mse": 0.03611407466276519,
+      "test_mse": 0.03473843721317087,
+      "train_r2": 0.006577487478110378,
+      "val_r2": -0.03560966262177969,
+      "test_r2": -0.03358650756897981
+    },
+    {
+      "model": "Ridge",
+      "train_mse": 0.025797957060206416,
+      "val_mse": 0.03611289599753674,
+      "test_mse": 0.0347713047366375,
+      "train_r2": 0.006597765246018494,
+      "val_r2": -0.03555806107554789,
+      "test_r2": -0.035178010314028715
+    }
+  ],
+  "economic_value": [
+    {
+      "model": "Ridge",
+      "monthly_long_short": 0.017947557974835222,
+      "annualized_return": 0.23795499981558055,
+      "annualized_sharpe": 2.0047534395404374,
+      "months": 357
+    },
+    {
+      "model": "OLS",
+      "monthly_long_short": 0.01786800236180981,
+      "annualized_return": 0.2367945005851413,
+      "annualized_sharpe": 1.9829078641317839,
+      "months": 357
+    },
+    {
+      "model": "Lasso",
+      "monthly_long_short": 0.018222020167563236,
+      "annualized_return": 0.24196632025443932,
+      "annualized_sharpe": 1.7053294019364718,
+      "months": 357
+    }
+  ],
+  "group_lasso": [
+    {
+      "best_group_reg": 0.00630957344480193,
+      "validation_mse": 0.027314872028313102,
+      "test_mse": 0.02288766558499829,
+      "test_r2": -0.10047538985652649,
+      "train_rows": 699712,
+      "val_rows": 179964,
+      "test_rows": 179960
+    }
+  ]
+}

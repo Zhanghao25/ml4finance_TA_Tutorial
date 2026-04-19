@@ -1,0 +1,27 @@
+# FI-2010 raw data files (too large for GitHub)
+*.txt
+data.zip
+
+# Model weights
+*.pt
+*.pth
+best_val_model_pytorch
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.nav
+*.snm
+*.toc
+*.vrb
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Python cache
+__pycache__/
+*.pyc

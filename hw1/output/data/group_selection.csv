@@ -1,0 +1,9 @@
+group,selected,nonzero_features,group_norm
+macro,Yes,14,0.031903043457608984
+profitability,Yes,20,0.0035423024930949774
+liquidity_size,Yes,11,0.002115669861455123
+price_trend_reversal,Yes,9,0.0018146651435609724
+financing_quality,Yes,22,0.001157127577847446
+investment_growth,Yes,13,0.0002538613968309949
+valuation,Yes,9,2.023970921130955e-05
+risk,No,0,0.0

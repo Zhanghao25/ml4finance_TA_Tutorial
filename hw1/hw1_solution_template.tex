@@ -1,0 +1,476 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[UTF8]{ctex}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.25}
+
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=RoyalBlue,
+  urlcolor=RoyalBlue,
+  citecolor=RoyalBlue
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small FTEC 6910 ML4Finance -- Homework 1 Solution}
+\fancyhead[R]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlist[itemize]{nosep, topsep=4pt}
+
+\newtcolorbox{mainbox}[1]{
+  colback=white,
+  colframe=BrickRed!80!black,
+  coltitle=white,
+  fonttitle=\bfseries\large,
+  title={#1},
+  arc=2pt,
+  boxrule=1pt,
+  toptitle=4pt, bottomtitle=4pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  enhanced,
+  attach boxed title to top left={yshift=-2mm, xshift=0mm},
+  boxed title style={colback=BrickRed!80!black, arc=2pt, boxrule=0pt},
+}
+
+\newtcolorbox{notebox}{
+  colback=green!3!white,
+  colframe=OliveGreen!70!black,
+  arc=2pt,
+  boxrule=1pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+}
+
+\newtcolorbox{resultbox}[1]{
+  colback=white,
+  colframe=RoyalBlue!80!black,
+  coltitle=white,
+  fonttitle=\bfseries\large,
+  title={#1},
+  arc=2pt,
+  boxrule=1pt,
+  toptitle=4pt, bottomtitle=4pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  enhanced,
+  attach boxed title to top left={yshift=-2mm, xshift=0mm},
+  boxed title style={colback=RoyalBlue!80!black, arc=2pt, boxrule=0pt},
+}
+
+\newtcolorbox{warnbox}{
+  colback=orange!5!white,
+  colframe=BurntOrange!80!black,
+  arc=2pt,
+  boxrule=1pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt,
+}
+
+\lstdefinestyle{pythonstyle}{
+  language=Python,
+  backgroundcolor=\color{gray!6},
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{RoyalBlue},
+  stringstyle=\color{OliveGreen},
+  commentstyle=\itshape\color{gray!70!black},
+  numberstyle=\tiny\color{gray},
+  numbers=left,
+  numbersep=8pt,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{gray!40},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  xleftmargin=20pt,
+  framexleftmargin=15pt,
+  aboveskip=10pt,
+  belowskip=10pt,
+}
+\lstset{style=pythonstyle}
+
+\title{
+  \vspace{-1cm}
+  {\Large\textbf{FTEC 6910 ML4Finance}}\\[6pt]
+  {\LARGE\textbf{Homework 1 -- TA Solution}}\\[6pt]
+  {\large Linear Models for U.S. Stock Return Prediction}
+}
+\author{Zhanghao Chen}
+\date{March 10, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\section{Basic EDA}
+
+\begin{mainbox}{Task and Data Definition}
+\textbf{因变量}为个股当月持有收益 \texttt{RET}（含股息），即 CRSP monthly holding return。\textbf{自变量}为 Gu, Kelly \& Xiu (2020) 提供的 94 个滞后 firm characteristics，涵盖价格动量、流动性/规模、风险、估值、盈利、投资/增长、融资质量等主题。本答案从原始主文件 \texttt{GKX\_20201231.csv} 出发，标准口径如下：
+\begin{itemize}
+  \item 样本区间 1957-03 $\sim$ 2016-12，共 718 个月；
+  \item 删除 6 列标识/非特征变量：\texttt{permno, DATE, prc, SHROUT, mve0, sic2}；
+  \item 保留全部 94 个 characteristics 作为预测变量；
+  \item 缺失值采用 ``按月横截面中位数 + 训练集全局中位数'' 两步方案。
+\end{itemize}
+\end{mainbox}
+
+\begin{resultbox}{Sample Summary}
+\begin{table}[H]
+\centering
+\input{output/hw1/tables/sample_summary_pretty.tex}
+\caption{Sample and return-distribution summary for the GKX baseline sample.}
+\end{table}
+\end{resultbox}
+
+\begin{notebox}
+\texttt{RET} 具有典型的股票收益分布特征：中位数几乎为零（0.0000）而均值为正（0.0106），说明正的平均收益完全由右尾少数高收益股票拉动；偏度 6.43 和峰度 326.52 远超正态分布，表明极端收益事件远比高斯假设下更频繁。另外，\texttt{readme2021.txt} 已说明所有特征均按信息发布日期做过滞后处理，因此以 \texttt{DATE=t} 的特征预测当月 \texttt{RET} 不会引入前瞻偏差。
+\end{notebox}
+
+\begin{lstlisting}
+drop_cols = ['permno', 'DATE', 'prc', 'SHROUT', 'mve0', 'sic2']
+df = pd.read_csv('GKX_20201231.csv')
+df['DATE'] = pd.to_datetime(df['DATE'].astype(str), format='%Y%m%d')
+df = df[(df['DATE'] >= '1957-03-01') & (df['DATE'] <= '2016-12-31')].copy()
+
+y = df['RET'].copy()
+X = df.drop(columns=drop_cols + ['RET'])
+monthly_medians = X.groupby(df['DATE']).transform('median')
+X = X.fillna(monthly_medians)
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{output/hw1/figures/ret_distribution.png}
+  \caption{Distribution of \texttt{RET} clipped to [-1, 1]}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.48\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{output/hw1/figures/yearly_missing_heatmap.png}
+  \caption{Top-20 yearly missing rates (1957--2016)}
+\end{subfigure}
+\caption{EDA plots: the return histogram is clipped to $[-1, 1]$ for readability; the heatmap covers the 1957--2016 sample period.}
+\end{figure}
+
+\subsection{Missing Values and Cleaning}
+
+热力图显示，样本早期年份（尤其 1960s 前后）的部分变量缺失率较高，随后随时间逐步改善。1957-03 的起点选择主要是为了与 GKX 原文主样本保持一致；在此基础上，月内横截面填补能明显降低绝大部分变量的缺失率，但对整月全部缺失的变量无能为力，所以仍需要训练集全局中位数作第二步补齐。
+
+\begin{lstlisting}
+# Step 1: fill missing values within each month
+feature_cols = X.columns
+monthly_medians = X.groupby(df['DATE'])[feature_cols].transform('median')
+X_stage1 = X.fillna(monthly_medians)
+\end{lstlisting}
+
+\begin{notebox}
+第一步的核心思想是：\textbf{只在同一个月份的股票横截面内部补缺失}。例如，若某只股票在 1995-06 的 \texttt{rd\_sale} 缺失，就用 1995-06 当月所有股票的 \texttt{rd\_sale} 中位数补上；这样不会借用未来月份的信息。若某个变量在该月所有股票上都缺失，则这一步之后它仍然会是 NaN。
+\end{notebox}
+
+\begin{table}[H]
+\centering
+\input{output/hw1/tables/missing_compare_top15.tex}
+\caption{Top 15 characteristics by missing rate before and after monthly cross-sectional median fill.}
+\end{table}
+
+\begin{lstlisting}
+# Step 2: use training-window global medians inside each fold
+train_medians = X_train.median(numeric_only=True)
+X_train = X_train.fillna(train_medians).fillna(0.0)
+X_val = X_val.fillna(train_medians).fillna(0.0)
+X_test = X_test.fillna(train_medians).fillna(0.0)
+\end{lstlisting}
+
+\begin{notebox}
+标准答案不按缺失率删变量。\texttt{realestate}、\texttt{stdcf}、\texttt{secured} 等在月内填补后仍有较高残余缺失，这些残余缺失由第二步统一补齐。第二步只允许使用\textbf{当前 fold 的训练集}中位数，再应用到 validation 和 test，避免信息泄漏。代码末尾的 \texttt{fillna(0.0)} 是数值稳定性兖底，仅在训练窗口某列全缺失时触发。
+\end{notebox}
+
+\section{Preprocessing and Recursive CV}
+
+\begin{mainbox}{Five-Fold Expanding-Window Validation}
+题目要求的是 recursive time-ordered validation，因此本答案明确禁止随机 K-fold。我们将 718 个唯一月份切成 5 个 expanding-window folds，validation 和 test 窗口都按整月切分，最后一折吸收剩余 2 个月，确保终点覆盖到 2016-12。之所以采用 expanding window 而不是 rolling window，是因为它更接近投资者持续累积全部历史信息的场景；同时训练集随时间单调增长，也能缓解早期样本较小带来的估计不稳定问题。
+\end{mainbox}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{cccc}
+\toprule
+Fold & Train Window & Validation Window & Test Window \\
+\midrule
+1 & 1957-03 -- 1981-01 & 1981-02 -- 1986-12 & 1987-01 -- 1992-11 \\
+2 & 1957-03 -- 1986-12 & 1987-01 -- 1992-11 & 1992-12 -- 1998-10 \\
+3 & 1957-03 -- 1992-12 & 1993-01 -- 1998-11 & 1998-12 -- 2004-10 \\
+4 & 1957-03 -- 1998-12 & 1999-01 -- 2004-11 & 2004-12 -- 2010-10 \\
+5 & 1957-03 -- 2004-12 & 2005-01 -- 2010-11 & 2010-12 -- 2016-12 \\
+\bottomrule
+\end{tabular}
+\caption{Official fold definition used in the TA solution.}
+\end{table}
+
+\begin{warnbox}
+\textbf{Leakage control.} 在每一折中，\texttt{StandardScaler} 只在训练集上 \texttt{fit}，再应用到 validation/test；Lasso 和 Ridge 的超参数只用该折 validation MSE 选择，不使用随机 \texttt{GridSearchCV(cv=5)}。
+\end{warnbox}
+
+\begin{lstlisting}
+def build_folds(months):
+    val_size = int(0.1 * len(months))
+    test_size = int(0.1 * len(months))
+    train_sizes = [287, 358, 430, 502, 574]
+    folds = []
+    for i, train_size in enumerate(train_sizes):
+        val_end = train_size + val_size
+        test_end = len(months) if i == 4 else val_end + test_size
+        folds.append((months[:train_size], months[train_size:val_end],
+                      months[val_end:test_end]))
+    return folds
+\end{lstlisting}
+
+\section{Statistical Performance}
+
+\begin{mainbox}{Model Setup}
+主模型包括 OLS、Lasso 和 Ridge。Lasso / Ridge 的候选网格为
+\[
+\alpha \in \texttt{np.logspace(-4, 1, 15)}.
+\]
+评价指标为每一折的 train/val/test MSE 与 $R^2$，并在 5 折上取平均。
+\end{mainbox}
+
+\begin{lstlisting}
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train.fillna(train_medians))
+X_val = scaler.transform(X_val.fillna(train_medians))
+X_test = scaler.transform(X_test.fillna(train_medians))
+
+best_val_mse = np.inf
+best_alpha, best_model = None, None
+for alpha in np.logspace(-4, 1, 15):
+    candidate = Lasso(alpha=alpha, max_iter=5000)
+    candidate.fit(X_train, y_train)
+    val_mse = mean_squared_error(y_val, candidate.predict(X_val))
+    if best_alpha is None or val_mse < best_val_mse:
+        best_alpha, best_val_mse = alpha, val_mse
+        best_model = candidate
+\end{lstlisting}
+
+\begin{resultbox}{Average Performance Across Folds}
+\begin{table}[H]
+\centering
+\input{output/hw1/tables/model_summary_pretty.tex}
+\caption{Average statistical performance over the five recursive folds.}
+\end{table}
+\end{resultbox}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{\input{output/hw1/tables/fold_metrics_pretty.tex}}
+\caption{Fold-by-fold train/validation/test metrics.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{crr}
+\toprule
+Fold & Lasso selected $\alpha$ & Ridge selected $\alpha$ \\
+\midrule
+1 & 10.0000 & 10.0000 \\
+2 & 0.0012 & 10.0000 \\
+3 & 0.0005 & 10.0000 \\
+4 & 0.0002 & 10.0000 \\
+5 & 0.0012 & 10.0000 \\
+\bottomrule
+\end{tabular}
+\caption{Validation-selected regularization strength in each fold.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{output/hw1/figures/fold_performance.png}
+\caption{Test-set MSE and $R^2$ across the five folds.}
+\end{figure}
+
+\begin{notebox}
+\textbf{Alpha 选择与 fold-level 解读。}
+Lasso 的最优惩罚并不完全稳定：Fold 1 选到 $\alpha=10$（网格上界），Fold 2--5 落在 $10^{-4}$ 到 $10^{-3}$ 量级，说明早期小样本更偏好强收缩，随着训练集扩大则趋向轻度稀疏化。Ridge 五折均选 $\alpha=10$，但 test MSE 仍与 OLS 几乎一致（0.034738 vs.~0.034771）：每折训练集有数十万条观测、特征仅 94 个，标准化后 $\alpha=10$ 相对于 $X^\top X$ 的量级仍属较弱收缩，Ridge 解几乎退化为 OLS。
+
+Fold-level 看，Fold 1 的 test MSE 明显偏高（OLS/Ridge $\approx 0.0448$，Lasso $\approx 0.0390$），其 test window 1987-01–1992-11 包含 1987 年 10 月股灾及后续高波动；而最高 test MSE 出现在 Fold 3（$\approx 0.049$），对应 1998-12–2004-10 的互联网泡沫与破裂期。这说明 OOS 误差随市场制度转换而显著波动。
+\end{notebox}
+
+\begin{notebox}
+平均结果上，\textbf{Lasso} 的 test MSE 最低（0.033463），平均 test $R^2$ 约为 $-0.000004$，因此它应被理解为 ``三个线性基线里最稳健的一个''，而不是 ``已经获得强预测力''。负 $R^2$ 的含义是：相对于用训练样本历史均值去预测 test 期收益，这些线性模型在当前 fold 设计下并没有取得更低的平方误差。对月度个股收益预测而言，这种现象并不反常，因为该问题本身噪声极高，文献中的 OOS $R^2$ 往往也只是在零附近的很小正值。
+\end{notebox}
+
+\section{Coefficient Interpretation}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{output/hw1/figures/coefficient_comparison.png}
+\caption{Top 12 characteristics ranked by absolute Lasso coefficient in the final fold.}
+\end{figure}
+
+\begin{mainbox}{What the Last-Fold Coefficients Say}
+最后一折中，Lasso 将 94 个系数中的 75 个压缩为零，仅保留 19 个非零变量，体现出比较强的稀疏选择。保留下来的最强信号主要集中在以下几类：
+\begin{itemize}
+  \item \textbf{investment / intangible intensity}: \texttt{rd\_mve}, \texttt{agr}, \texttt{nincr}；
+  \item \textbf{liquidity and trading frictions}: \texttt{baspread}, \texttt{dolvol}, \texttt{ill}, \texttt{zerotrade}。其中 \texttt{baspread} 系数为正，说明 bid-ask spread 越大、流动性越差的股票通常需要更高预期收益作为补偿；
+  \item \textbf{valuation}: \texttt{sp}, \texttt{ps}；
+  \item \textbf{short-term reversal and balance sheet}: \texttt{mom1m}, \texttt{roaq}, \texttt{lev}。其中 \texttt{mom1m} 系数为负，对应典型的短期反转效应，即上月涨幅较大的股票本月更倾向于回调。
+\end{itemize}
+OLS 和 Ridge 的大系数则更多落在 \texttt{dolvol}、\texttt{zerotrade}、\texttt{baspread}、\texttt{rd\_mve}、\texttt{mom12m}、\texttt{retvol} 等变量上，说明非稀疏模型更容易把交易摩擦与风险相关信号一起放大。
+\end{mainbox}
+
+\section{Bonus: Economic Value}
+
+\begin{mainbox}{Portfolio Construction}
+经济价值检验把五个 test window 的 out-of-sample 预测值拼接起来，形成 357 个 OOS 月份的 stock-month 样本。由于 recursive 设计里 1998-11、2004-11 和 2010-11 被下一折作为 validation month 使用，因此它们不会进入最终 OOS 组合表现统计。对每个月，策略都在该月横截面内部按预测收益排序，买入前 10\%，卖空后 10\%，采用等权、零成本、自融资的 decile long-short spread。
+\end{mainbox}
+
+\begin{lstlisting}
+monthly_spread = []
+for date, month_df in pred_df.groupby('DATE'):
+    ranked = month_df.sort_values('prediction', ascending=False)  # monthly ranking
+    cutoff = max(int(len(ranked) * 0.1), 1)  # top/bottom decile size
+    long_ret = ranked.head(cutoff)['actual'].mean()  # equal-weight long leg
+    short_profit = -ranked.tail(cutoff)['actual'].mean()  # short-leg profit
+    monthly_spread.append(long_ret + short_profit)  # spread = top decile - bottom decile
+\end{lstlisting}
+
+\begin{notebox}
+上面的代码和组合定义是一一对应的：\texttt{groupby('DATE')} 先把全部 OOS 预测值拆成逐月横截面；\texttt{sort\_values('prediction', ascending=False)} 按预测值从高到低排序；\texttt{cutoff = max(int(len(ranked) * 0.1), 1)} 取前 10\% 与后 10\%；\texttt{long\_ret} 是多头组的实际等权收益，\texttt{short\_profit} 是空头组的卖空获利，因此每月组合收益满足
+\[
+\texttt{spread} = \texttt{long\_ret} + \texttt{short\_profit}
+= \operatorname{mean}(\text{top 10\% actual}) - \operatorname{mean}(\text{bottom 10\% actual}).
+\]
+这正是标准的 decile long-short spread construction。
+\end{notebox}
+
+\begin{resultbox}{Long-Short Performance}
+\begin{table}[H]
+\centering
+\input{output/hw1/tables/economic_value_pretty.tex}
+\caption{Economic value of the monthly top-decile minus bottom-decile strategy.}
+\end{table}
+\end{resultbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{output/hw1/figures/cumulative_returns.png}
+\caption{Cumulative long-short wealth across the full out-of-sample period.}
+\end{figure}
+
+\begin{notebox}
+经济价值部分和统计表现并不完全一致。Lasso 给出了最高的平均月度多空收益（1.8222\%）和最高年化收益（24.20\%），但 Ridge 的年化 Sharpe 最高（2.0048），OLS 紧随其后。更精确地说，三种线性模型对 top/bottom decile 的月内排序其实高度相似，因此最终 long-short spread 非常接近；这说明对股票横截面投资而言，排序能力往往比预测值本身的均方误差更重要。
+\end{notebox}
+
+\begin{notebox}
+Lasso 的 Sharpe 最低，并不表示它的组合收益差，而是说明其月度 spread 波动更大。一个合理解释是：Lasso 会把大量系数压到零，因此排序更集中地依赖少数保留下来的信号；当这些信号在个别月份失效时，组合波动就会更明显。另一方面，若用
+\[
+t = \text{annualized Sharpe} \times \sqrt{T / 12}, \qquad T = 357,
+\]
+可得到 Lasso / OLS / Ridge 的 long-short $t$ 统计量分别约为 9.30、10.82 和 10.93，均远高于 2，说明经济显著性很强。这里的年化收益采用 $(1+\bar r)^{12}-1$ 的常见写法；而累计财富图则使用逐月 \texttt{cumprod} 复利，因此路径图本身是准确的。
+\end{notebox}
+
+\section{Bonus: Macro and Group Lasso}
+
+\begin{mainbox}{Macro Merge and Estimation Choice}
+第 6 问把 94 个 firm characteristics 与 14 个 monthly macro predictors 合并成 108 个变量，并预先固定为 8 个经济主题组：price trend/reversal、liquidity/size、risk、valuation、profitability、investment-growth、financing-quality、macro。Group Lasso 估计的是
+\[
+\min_{\beta}\; \frac{1}{2n}\|y-X\beta\|_2^2 + \lambda \sum_{g=1}^{8} w_g \|\beta^{(g)}\|_2,
+\]
+其中 $\beta^{(g)}$ 表示第 $g$ 组的系数向量；若 $\|\beta^{(g)}\|_2=0$，则该组被整组删除。由于这里设定 \texttt{l1\_reg=0.0}，所以它是纯 Group Lasso，重点在于 ``哪些组被保留''，而不是组内进一步做稀疏筛选。宏观变量来自 \texttt{PredictorData2020.xlsx} 的 \texttt{Monthly} sheet，按 \texttt{yyyymm} 与 stock-month 数据合并。\\
+
+由于 Python \texttt{group\_lasso} 包在 300 多万行样本上直接求解成本较高，本答案只在最后一折上做 macro bonus，并对最后一折的 train/val/test 采用保留月份结构的抽样版本：699,712 / 179,964 / 179,960 行。bonus 的重点因此放在 \textbf{组选变量解释}，而不是把 Group Lasso 当作主模型的纯性能 benchmark。
+\end{mainbox}
+
+\begin{lstlisting}
+macro = pd.read_excel('PredictorData2020.xlsx', sheet_name='Monthly')
+macro_cols = [c for c in macro.columns if c not in
+              ['yyyymm', 'Index', 'CRSP_SPvw', 'CRSP_SPvwx']]
+df['yyyymm'] = df['DATE'].dt.year * 100 + df['DATE'].dt.month
+df = df.merge(macro[['yyyymm'] + macro_cols], on='yyyymm', how='left')
+
+gl = GroupLasso(groups=group_vector, group_reg=best_group_reg, l1_reg=0.0,
+                scale_reg='inverse_group_size', subsampling_scheme=200000)
+gl.fit(X_train_scaled, y_train)
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{\input{output/hw1/tables/group_lasso_summary_pretty.tex}}
+\caption{Validation tuning and held-out test performance for the macro-augmented Group Lasso.}
+\end{table}
+
+\begin{resultbox}{Selected Groups}
+\begin{table}[H]
+\centering
+\input{output/hw1/tables/group_selection_pretty.tex}
+\caption{Group retention pattern after adding monthly macro variables.}
+\end{table}
+\end{resultbox}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{output/hw1/figures/group_norms.png}
+\caption{Group coefficient norms from the fitted Group Lasso model.}
+\end{figure}
+
+\begin{notebox}
+调参结果显示，最优组惩罚为 \texttt{best\_group\_reg = 0.00631}，对应的 validation MSE 为 0.02731。这个量级说明模型没有走向 ``几乎不惩罚''，而是选择了一个能删掉弱组、同时保留少数稳定主题的中等偏强惩罚。测试集上的 $R^2=-0.1005$ 需要单独解释：按
+\[
+R^2 = 1 - \frac{\sum_i (y_i-\hat y_i)^2}{\sum_i (y_i-\bar y)^2},
+\]
+负 $R^2$ 意味着这个 Group Lasso bonus 模型在最后一折 test 样本上的平方误差高于 ``始终预测 test 样本均值'' 的常数基准。因此，第 6 问的结果不能被解读为 ``预测精度优于前面的主模型''；它更适合被理解为一个\textbf{结构解释工具}。
+\end{notebox}
+
+\begin{notebox}
+组选结果里，\textbf{Macro} 组的系数范数最大（0.0319），明显高于 \textbf{Profitability}（0.00354）、\textbf{Liquidity/Size}（0.00212）和 \textbf{Price Trend/Reversal}（0.00181）；与此同时，\textbf{Risk} 组被整组压到 0，\textbf{Valuation} 组虽被保留但范数已非常接近 0。Macro 组之所以最强，一个直观写法是把个股收益拆成
+\[
+y_{i,t} = \mu_t + \delta_{i,t},
+\]
+其中 $\mu_t$ 是所有股票共享的月度市场状态，$\delta_{i,t}$ 才是横截面个体差异。由于 macro predictors 只随月份变化、不随股票变化，它们更像是在解释 $\mu_t$；而 firm characteristics 更偏向解释同一个月里股票之间的排序差异。因此，Macro 组最强并不意味着它能把 stock-level $R^2$ 做得很高，而是说明在最后一折里，利率、信用利差、通胀、波动状态和融资环境这类月度共同状态变量提供了最稳定的组级信号。代码又使用了 \texttt{scale\_reg='inverse\_group\_size'}，所以 Macro 组强也不只是因为变量个数多；相反，Risk 组被删掉更说明在加入 macro 与其他主题组后，风险信息的增量解释力不足够稳定。
+\end{notebox}
+
+\section*{Summary}
+
+\begin{resultbox}{Main Takeaways}
+\begin{enumerate}
+  \item 以 GKX 原始 94 个 firm characteristics 为基线时，Lasso 的平均 test MSE 最低，平均 test $R^2$ 也最接近零，优于 OLS 和 Ridge。
+  \item 在经济价值层面，三种线性模型都能生成较强的月度多空收益；Lasso 的平均收益最高，但 Ridge 的风险调整后表现最好。
+  \item 最终保留下来的 characteristic 主要集中在投资/研发、流动性摩擦、估值和短期 reversal 等主题。
+  \item 加入宏观变量后，Group Lasso 更像一个解释工具：Macro 组最稳定，而 Risk 组未被保留。
+\end{enumerate}
+\end{resultbox}
+
+\appendix
+
+\section{Feature-to-Group Mapping}
+
+\begin{notebox}
+附录表给出本答案固定使用的 ``94 个 firm characteristics + 14 个 macro predictors'' 到经济主题组的映射。该映射在建模前预先设定，训练和解释阶段均不再改动。
+\end{notebox}
+
+\begingroup
+\small
+\input{output/hw1/tables/feature_group_mapping_pretty.tex}
+\endgroup
+
+\end{document}

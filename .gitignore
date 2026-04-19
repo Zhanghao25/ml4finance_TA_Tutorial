@@ -1,0 +1,38 @@
+# ==============================================================
+# .gitignore for ml4finance_TA_Tutorial
+# ==============================================================
+
+# ----- Raw data (too large for GitHub) -----
+GKX_20201231.csv
+PredictorData2020.xlsx
+*.txt
+!README*.txt
+
+# ----- LaTeX build artifacts -----
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.nav
+*.snm
+*.toc
+*.vrb
+
+# ----- Python -----
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# ----- OS -----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ----- IDE -----
+.vscode/
+.idea/
