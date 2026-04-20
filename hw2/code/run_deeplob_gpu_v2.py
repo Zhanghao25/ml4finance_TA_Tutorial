@@ -38,7 +38,7 @@ LEARNING_RATE = 1e-3
 WEIGHT_DECAY = 1e-5
 EPOCHS = 100
 PATIENCE = 10          # patience on val F1 (generously longer)
-K_VALUE = 4            # index into label rows → k=10 horizon
+K_VALUE = 0            # index into label rows → k=10 horizon
 WINDOW_SIZE = 100
 NUM_FEATURES = 40
 DEVICE = "cuda:0"

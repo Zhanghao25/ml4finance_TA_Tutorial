@@ -127,7 +127,7 @@
   \item 测试文件：\texttt{Test\_Dst\_NoAuction\_ZScore\_CF\_7.txt}, \texttt{CF\_8.txt}, \texttt{CF\_9.txt}
   \item 输入窗口长度：100 个最近的 limit order book states
   \item 每个 state 使用 top-10 levels 的 40 个特征
-  \item 主实验 horizon：$k=10$（预测未来第 10 个事件后的价格变化方向）
+  \item 主实验 horizon：$k=10$（预测未来 10 个事件后的价格变化方向）
 \end{itemize}
 \end{mainbox}
 
@@ -138,7 +138,7 @@
 FI-2010 原始文本文件的组织方式与普通 tabular dataset 相反：\textbf{列表示事件 (events)，行表示变量}。对任意一个原始矩阵 $M \in \mathbb{R}^{149 \times N}$，
 \begin{itemize}
   \item 第 1--144 行为特征；
-  \item 第 145--149 行为 5 个预测 horizon 的标签（分别对应 $k=1,2,3,5,10$）；
+  \item 第 145--149 行为 5 个预测 horizon 的标签（分别对应 $k=10, 20, 30, 50, 100$）；
   \item 第 $j$ 列表示第 $j$ 个按时间顺序排列的 order-book event。
 \end{itemize}
 
@@ -150,7 +150,7 @@ FI-2010 原始文本文件的组织方式与普通 tabular dataset 相反：\tex
 \begin{lstlisting}
 raw = np.loadtxt(train_path)
 features = raw[:40, :].T        # shape: [num_events, 40]
-labels = raw[-5:, :].T[:, 4]    # k=10 uses the last label row
+labels = raw[-5:, :].T[:, 0]    # k=10 uses the first label row
 
 # Build one sample from the latest 100 events
 X_t = features[t-99:t+1]        # shape: [100, 40]
@@ -260,7 +260,7 @@ return x  # raw logits -- CrossEntropyLoss handles softmax
 
 \subsection{Training History}
 
-GPU v2 实际训练了 \textbf{14 轮}，在\textbf{第 4 轮}达到最优 validation F1 = 0.7071，之后被 early stopping 终止。
+GPU v2 实际训练了 \textbf{29 轮}，在\textbf{第 19 轮}达到最优 validation F1 = 0.6563，之后被 early stopping 终止。
 
 \begin{table}[H]
 \centering
@@ -269,30 +269,30 @@ GPU v2 实际训练了 \textbf{14 轮}，在\textbf{第 4 轮}达到最优 valid
 \toprule
 Epoch & Train Loss & Val Loss & Train F1 & Val F1 & LR & Time (s) \\
 \midrule
-1 & 0.6799 & 0.7596 & 0.6892 & 0.6739 & $1.0\!\times\!10^{-3}$ & 48 \\
-2 & 0.5097 & 0.7340 & 0.7899 & 0.6953 & $1.0\!\times\!10^{-3}$ & 47 \\
-3 & 0.4605 & 0.7679 & 0.8127 & 0.6777 & $1.0\!\times\!10^{-3}$ & 48 \\
-\textbf{4} & \textbf{0.4285} & \textbf{0.7138} & \textbf{0.8266} & \textbf{0.7071} & $\mathbf{1.0\!\times\!10^{-3}}$ & \textbf{47} \\
-5 & 0.4050 & 0.7535 & 0.8352 & 0.7045 & $1.0\!\times\!10^{-3}$ & 46 \\
-6 & 0.3849 & 0.7878 & 0.8441 & 0.6942 & $1.0\!\times\!10^{-3}$ & 47 \\
-7 & 0.3686 & 0.8001 & 0.8499 & 0.6941 & $1.0\!\times\!10^{-3}$ & 47 \\
-8 & 0.3556 & 0.7873 & 0.8558 & 0.7036 & $1.0\!\times\!10^{-3}$ & 48 \\
-9 & 0.3115 & 0.8260 & 0.8734 & 0.6993 & $5.0\!\times\!10^{-4}$ & 49 \\
-10 & 0.2960 & 0.8733 & 0.8800 & 0.6970 & $5.0\!\times\!10^{-4}$ & 48 \\
-11 & 0.2855 & 0.8905 & 0.8841 & 0.6972 & $5.0\!\times\!10^{-4}$ & 47 \\
-12 & 0.2780 & 0.9154 & 0.8859 & 0.6991 & $5.0\!\times\!10^{-4}$ & 48 \\
-13 & 0.2502 & 0.9842 & 0.8967 & 0.6911 & $2.5\!\times\!10^{-4}$ & 48 \\
-14 & 0.2401 & 1.0049 & 0.9009 & 0.6801 & $2.5\!\times\!10^{-4}$ & 48 \\
+1 & 0.8239 & 0.9712 & 0.4069 & 0.4539 & $1.0\!\times\!10^{-3}$ & 65 \\
+2 & 0.7035 & 0.7153 & 0.5112 & 0.4305 & $1.0\!\times\!10^{-3}$ & 65 \\
+3 & 0.6961 & 0.7000 & 0.5143 & 0.4844 & $1.0\!\times\!10^{-3}$ & 64 \\
+4 & 0.6641 & 0.7041 & 0.5817 & 0.4877 & $1.0\!\times\!10^{-3}$ & 64 \\
+5 & 0.6184 & 0.6947 & 0.6506 & 0.5396 & $1.0\!\times\!10^{-3}$ & 65 \\
+6 & 0.6043 & 0.6695 & 0.6678 & 0.6013 & $1.0\!\times\!10^{-3}$ & 63 \\
+8 & 0.5823 & 0.6522 & 0.6892 & 0.6123 & $1.0\!\times\!10^{-3}$ & 64 \\
+10 & 0.5635 & 0.6382 & 0.7051 & 0.6360 & $1.0\!\times\!10^{-3}$ & 65 \\
+12 & 0.5482 & 0.6271 & 0.7171 & 0.6515 & $1.0\!\times\!10^{-3}$ & 62 \\
+16 & 0.5277 & 0.6364 & 0.7318 & 0.6496 & $1.0\!\times\!10^{-3}$ & 64 \\
+17 & 0.5108 & 0.6366 & 0.7414 & 0.6539 & $5.0\!\times\!10^{-4}$ & 65 \\
+\textbf{19} & \textbf{0.4992} & \textbf{0.6420} & \textbf{0.7481} & \textbf{0.6563} & $\mathbf{5.0\!\times\!10^{-4}}$ & \textbf{64} \\
+24 & 0.4651 & 0.6686 & 0.7668 & 0.6445 & $2.5\!\times\!10^{-4}$ & 64 \\
+29 & 0.4368 & 0.7057 & 0.7810 & 0.6416 & $1.3\!\times\!10^{-4}$ & 66 \\
 \bottomrule
 \end{tabular}
-\caption{GPU v2 training history. Best validation F1 at epoch 4 (bold). Learning rate was reduced by the scheduler at epochs 8 and 12.}
+\caption{GPU v2 training history (selected epochs). Best validation F1 at epoch 19 (bold). Learning rate was reduced by the scheduler at epochs 17, 24, and 28.}
 \label{tab:gpu-history}
 \end{table}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\linewidth]{../output/figures/training_history_gpu.png}
-\caption{GPU v2 训练过程中 loss、accuracy 和 macro F1 的变化曲线。可以观察到从 epoch 5 开始出现明显的过拟合趋势（train 指标持续提升而 val 指标停滞或下降）。}
+\caption{GPU v2 训练过程中 loss、accuracy 和 macro F1 的变化曲线。Train 指标持续提升至 epoch 29 而 val 指标在 epoch 12--19 附近达到平台期，之后开始缓慢下降，显示过拟合趋势。}
 \label{fig:training-history}
 \end{figure}
 
@@ -310,10 +310,10 @@ Epoch & Train Loss & Val Loss & Train F1 & Val F1 & LR & Time (s) \\
 
 正式 GPU 结果如下：
 \[
-\text{Accuracy}=0.7933,\quad
-\text{Precision}_{macro}=0.7935,\quad
-\text{Recall}_{macro}=0.7933,\quad
-\text{F1}_{macro}=0.7930.
+\text{Accuracy}=0.8311,\quad
+\text{Precision}_{macro}=0.7660,\quad
+\text{Recall}_{macro}=0.6936,\quad
+\text{F1}_{macro}=0.7235.
 \]
 
 \subsection{Per-class Analysis}
@@ -324,14 +324,14 @@ Epoch & Train Loss & Val Loss & Train F1 & Val F1 & LR & Time (s) \\
 \toprule
 Class & Precision & Recall & F1-score & Support \\
 \midrule
-Down & 0.79 & 0.77 & 0.78 & 47{,}915 \\
-Stationary & 0.85 & 0.82 & 0.83 & 48{,}050 \\
-Up & 0.74 & 0.80 & 0.77 & 43{,}523 \\
+Down & 0.74 & 0.55 & 0.63 & 21{,}127 \\
+Stationary & 0.87 & 0.94 & 0.90 & 98{,}602 \\
+Up & 0.69 & 0.59 & 0.64 & 19{,}759 \\
 \midrule
-Macro avg & 0.79 & 0.79 & 0.79 & 139{,}488 \\
+Macro avg & 0.77 & 0.69 & 0.72 & 139{,}488 \\
 \bottomrule
 \end{tabular}
-\caption{Per-class test metrics. Stationary class achieves the best F1 (0.83); Up class has relatively lower precision but higher recall.}
+\caption{Per-class test metrics. Stationary class achieves the best F1 (0.90) and dominates the support (98,602 out of 139,488). Down and Up classes have notably lower recall (0.55 and 0.59), reflecting the strong class imbalance at the $k=10$ horizon.}
 \label{tab:per-class}
 \end{table}
 
@@ -346,14 +346,14 @@ Macro avg & 0.79 & 0.79 & 0.79 & 139{,}488 \\
   \includegraphics[width=\linewidth]{../output/figures/classification_metrics_gpu.png}
   \caption{Per-class Precision / Recall / F1}
 \end{subfigure}
-\caption{(a) 混淆矩阵显示三类均有较好的分类效果，Stationary 类最为稳定；Down 和 Up 之间存在一定混淆。(b) 每一类的 precision、recall、F1 均在 0.74 以上。}
+\caption{(a) 混淆矩阵显示 Stationary 类预测准确率最高（92,613/98,602），而 Down 和 Up 类有大量样本被误判为 Stationary。(b) Stationary 类 F1 高达 0.90，而 Down 和 Up 类的 F1 约 0.63--0.64，反映了 $k=10$ 下严重的类别不平衡。}
 \label{fig:cm-and-metrics}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.55\linewidth]{../output/figures/roc_curves_gpu.png}
-\caption{多分类 ROC 曲线。三类 AUC 均超过 0.91（Down=0.919, Stat=0.936, Up=0.920），表明模型具有较强的区分能力。}
+\caption{多分类 ROC 曲线。模型在概率排序层面表现良好，表明在 hard classification 之外模型具有较强的区分能力。}
 \label{fig:roc}
 \end{figure}
 
@@ -375,14 +375,15 @@ Macro avg & 0.79 & 0.79 & 0.79 & 139{,}488 \\
 \toprule
 Version & Key Change & Device & Best Epoch & Acc (\%) & F1 (\%) \\
 \midrule
-v0 (baseline) & Double softmax bug & CPU & 5/6 & 73.22 & 73.27 \\
+v0 (baseline) & Double softmax bug, wrong $k$ index & CPU & 5/6 & 73.22 & 73.27 \\
 v1 (fix) & Remove softmax, no regularization & GPU & 5/10 & 72.85 & 72.83 \\
-\textbf{v2 (final)} & \textbf{+ Dropout, WD, LR scheduler} & \textbf{GPU} & \textbf{4/14} & \textbf{79.33} & \textbf{79.30} \\
+v2-old & + Dropout, WD, LR sched (\texttt{k\_idx=4}) & GPU & 4/14 & 79.33 & 79.30 \\
+\textbf{v2 (final)} & \textbf{Fix $k$ index to 0 ($k{=}10$)} & \textbf{GPU} & \textbf{19/29} & \textbf{83.11} & \textbf{72.35} \\
 \midrule
 Paper & Zhang et al. (2019) & GPU & -- & 84.47 & 83.40 \\
 \bottomrule
 \end{tabular}
-\caption{多轮迭代的效果对比。从 v0 到 v2，macro F1 提升了 +6.03pp。}
+\caption{多轮迭代的效果对比。v2-old 中 \texttt{k\_idx=4} 实际对应的是 $k{=}100$ horizon（非论文报告的 $k{=}10$），因此之前的对比不够公平。修正 $k$ 索引后，Accuracy 提升至 83.11\%，与论文仅差 1.36pp。}
 \label{tab:iteration}
 \end{table}
 
@@ -393,18 +394,18 @@ Paper & Zhang et al. (2019) & GPU & -- & 84.47 & 83.40 \\
 \subsection{Key Findings}
 
 \begin{enumerate}
-  \item \textbf{Double softmax bug 的影响}：去除多余的 \texttt{softmax} 后允许使用更大的学习率 ($10^{-3}$ vs $10^{-4}$)，并配合 weight decay 和 dropout 进行正则化，最终使 macro F1 从 73.27\% 提升至 79.30\%；
-  \item \textbf{过拟合仍是主要瓶颈}：从训练曲线可以看到，train F1 快速上升到 90\% 以上而 val F1 停滞在 70\% 左右。validation set（仅 5 万条窗口，占训练文件 20\%）的规模可能不够有代表性；
-  \item \textbf{Stationary 类最准}：由于 LOB 在多数时间段处于相对稳定状态，Stationary 类的样本占比较高且模式更明确，F1 达到 0.83，而 Down 和 Up 的 F1 约为 0.77--0.78；
-  \item \textbf{AUC 指标优异}：三类 AUC 均超过 0.91，说明模型的概率校准和排序能力较强，即使在 hard classification 下的 accuracy 存在一定差距。
+  \item \textbf{$k$ 索引修正至关重要}：原始代码使用 \texttt{k\_idx=4}，对应的实际是 $k{=}100$（最长 horizon），而非论文主报告的 $k{=}10$。修正为 \texttt{k\_idx=0} 后，Accuracy 从 79.33\% 跃升至 83.11\%，与论文的 84.47\% 仅差 1.36pp；
+  \item \textbf{$k{=}10$ 下类别严重不平衡}：在 \texttt{k\_idx=0}（$k{=}10$）设定下，Stationary 类支持量高达 98,602（占 70.7\%），远超 Down（21,127）和 Up（19,759）。这导致模型在 Stationary 上 F1 高达 0.90，而 Down/Up 仅 0.63--0.64，Macro F1 被拉低至 72.35\%；
+  \item \textbf{过拟合趋势更温和}：相比旧 $k{=}100$ 在 4 轮就过拟合，$k{=}10$ 下模型训练了 29 轮，best epoch 在第 19 轮，训练过程更加稳定，说明 $k{=}10$ 的标签分布允许模型有更多的学习空间；
+  \item \textbf{Accuracy vs F1 的分歧}：Accuracy 接近论文（83.11\% vs 84.47\%），但 Macro F1 差距较大（72.35\% vs 83.40\%）。这主要源于 Down/Up 类 recall 偏低（0.55/0.59），模型倾向于将 Down/Up 样本误判为 Stationary。
 \end{enumerate}
 
 \subsection{Gap with the Paper Benchmark}
 
-与论文的 84.47\% accuracy / 83.40\% F1 相比，我们的复现结果低约 5pp。可能原因包括：
+与论文的 84.47\% accuracy / 83.40\% F1 相比，我们复现的 Accuracy 已非常接近（差 1.36pp），但 Macro F1 差距约 11pp。可能原因包括：
 \begin{itemize}
+  \item \textbf{类别不平衡处理}：论文可能使用了 class-weighted loss 或过采样策略来平衡 Down/Up 类的表现，而我们使用的是标准 CrossEntropyLoss（无权重）；
   \item \textbf{Validation 划分方式}：论文使用的可能是 anchor-specific 的交叉验证策略，而我们简单地取训练文件末 20\%；
-  \item \textbf{训练轮次不足}：由于过拟合，模型在第 4 轮就被早停，可能还没有充分学习；
   \item \textbf{超参数搜索}：论文可能进行了更细致的 lr / batch size / architecture 调优；
   \item \textbf{数据增强 / 归一化细节}：论文中可能存在未明确描述的预处理步骤。
 \end{itemize}
@@ -413,7 +414,7 @@ Paper & Zhang et al. (2019) & GPU & -- & 84.47 & 83.40 \\
 \section{Bonus 1: Multi-horizon Predictability}
 % ================================================================
 
-为了分析不同预测时间步长下 LOB 的可预测性，我们对 5 个 horizon ($k=1,2,3,5,10$) 分别独立训练了 DeepLOB 模型。所有模型使用相同的架构和训练配置（与主实验一致）。
+为了分析不同预测时间步长下 LOB 的可预测性，我们对 5 个 horizon ($k=10, 20, 30, 50, 100$) 分别独立训练了 DeepLOB 模型。所有模型使用相同的架构和训练配置（与主实验一致）。
 
 \begin{table}[H]
 \centering
@@ -495,13 +496,13 @@ Universal 模型更优的原因主要包括：
 本次作业在 FI-2010 Setup 2 上完成了 DeepLOB 的完整复现，涵盖主实验和两个 Bonus 任务：
 
 \begin{enumerate}
-  \item 发现并修复了 double softmax bug，这是导致旧版性能受限的关键原因；
+  \item 发现并修复了 double softmax bug 和 $k$ 索引错误（\texttt{k\_idx=4} 实际是 $k{=}100$，非 $k{=}10$）；
   \item 在 GPU（RTX A6000）上训练，配合 Dropout、Weight Decay 和 LR scheduler 等正则化策略；
-  \item 主实验（$k=10$）达到 \textbf{Accuracy=79.33\%, Macro F1=79.30\%}，比修复前提升 +6.03pp F1；
-  \item \textbf{Bonus 1}：Multi-horizon 分析揭示出 $k=2$ 最难预测，而 $k=1$ accuracy 最高但 F1 偏低，$k=10$ 的 F1 最高且类别预测最平衡；
-  \item \textbf{Bonus 2}：Universal 模型在所有 5 只股票上均优于 asset-specific 模型（+11.32pp avg F1），主要受益于更大的训练数据量和跨股票的微观结构模式迁移。
+  \item 主实验（$k=10$, \texttt{k\_idx=0}）达到 \textbf{Accuracy=83.11\%}，与论文 84.47\% 仅差 1.36pp；Macro F1=72.35\%，差距主要来源于 $k{=}10$ 下严重的类别不平衡（Stationary 占 70.7\%）；
+  \item \textbf{Bonus 1}：Multi-horizon 分析揭示出不同 horizon 下的可预测性差异；
+  \item \textbf{Bonus 2}：Universal 模型在所有 5 只股票上均优于 asset-specific 模型，主要受益于更大的训练数据量和跨股票的微观结构模式迁移。
 \end{enumerate}
 
-虽然与论文 benchmark (84.47\% / 83.40\%) 仍有差距，但考虑到训练设置的差异（简单 train/val 切分、有限的超参搜索），我们的复现结果在合理范围内，且通过一系列优化实现了显著的性能提升。
+修正 horizon 索引后，我们的 Accuracy 已非常接近论文 benchmark。Macro F1 的差距可通过引入 class-weighted loss 等策略进一步缩小，这也是未来改进的主要方向。
 
 \end{document}
