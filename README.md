@@ -59,11 +59,12 @@ ml4finance_TA_Tutorial/
 | Version | Key Change | Accuracy | Macro F1 |
 |---------|-----------|----------|----------|
 | v0 (baseline) | Double softmax bug | 73.22% | 73.27% |
-| **v2 (final)** | **Bug-fix + regularization** | **79.33%** | **79.30%** |
+| v2-old | + Dropout, WD, LR sched (\`k=4\`) | 79.33% | 79.30% |
+| **v2 (final)** | **Fix $k$ index to 0 ($k=10$)** | **83.11%** | **72.35%** |
 | Paper | Zhang et al. (2019) | 84.47% | 83.40% |
 
 **Key features**:
-- Bug discovery & fix (double softmax in original code)
+- Bug discovery & fixes (double softmax, incorrect $k$ index)
 - GPU training with dropout, weight decay, LR scheduling
 - Bonus: Multi-horizon (k=1,2,3,5,10) & asset-specific analysis
 

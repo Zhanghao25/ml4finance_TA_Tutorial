@@ -22,9 +22,6 @@ hw2/
 ├── report/                        # LaTeX report
 │   ├── hw2_report.tex             # Report source
 │   └── hw2_report.pdf             # Compiled PDF
-├── slides/                        # Tutorial slides
-│   ├── main.tex                   # Beamer source
-│   └── main.pdf                   # Compiled PDF
 └── output/                        # All results
     ├── figures/                   # Plots and visualizations
     │   ├── deeplob_architecture.png
@@ -58,7 +55,8 @@ hw2/
 |---------|-----------|----------|----------|
 | v0 (baseline) | Double softmax bug | 73.22% | 73.27% |
 | v1 (fix) | Remove softmax, no regularization | 72.85% | 72.83% |
-| **v2 (final)** | **+ Dropout, WD, LR scheduler** | **79.33%** | **79.30%** |
+| v2-old | + Dropout, WD, LR sched (\`k=4\`) | 79.33% | 79.30% |
+| **v2 (final)** | **Fix $k$ index to 0 ($k=10$)** | **83.11%** | **72.35%** |
 | Paper | Zhang et al. (2019) | 84.47% | 83.40% |
 
 ## 📊 Bonus Tasks
